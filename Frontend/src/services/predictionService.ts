@@ -64,8 +64,15 @@ export function offlineScore(p: Partial<PatientInput>): PredictionResult {
 
 export async function predictSingle(payload: PatientInput): Promise<PredictionResult> {
   try {
-    const { data } = await api.post(API_ENDPOINTS.predict, payload);
-    const raw = String(data?.prediction ?? "").toLowerCase();
+    const backendPayload = {
+      time: payload.time, status: payload.status, trt: payload.drug, age: payload.age * 365,
+      sex: payload.sex, ascites: payload.ascites, hepato: payload.hepatomegaly, spiders: payload.spiders,
+      edema: payload.edema, bili: payload.bilirubin, chol: payload.cholesterol, albumin: payload.albumin,
+      copper: payload.copper, "alk.phos": payload.alk_phos, ast: payload.sgot, trig: payload.tryglicerides,
+      platelet: payload.platelets, protime: payload.prothrombin,
+    };
+    const { data } = await api.post(API_ENDPOINTS.predict, backendPayload);
+    const raw = String(data?.stage ?? data?.prediction ?? "").toLowerCase();
     const prediction: PredictionClass =
       raw.includes("advanc") || raw === "1" ? "Advanced" : "Early";
     return {
@@ -78,39 +85,23 @@ export async function predictSingle(payload: PatientInput): Promise<PredictionRe
   }
 }
 
-export async function predictBatch(rows: Record<string, string>[]): Promise<BatchRow[]> {
+export async function predictBatch(file: File): Promise<BatchRow[]> {
   try {
-    const { data } = await api.post(API_ENDPOINTS.predictBatch, { rows });
+    const payload = new FormData();
+    payload.append("file", file);
+    const { data } = await api.post(API_ENDPOINTS.predictBatch, payload, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
     if (Array.isArray(data?.results) && data.results.length) {
       return data.results.map((r: Record<string, unknown>, i: number) => ({
         id: String(r["patient_id"] ?? r["id"] ?? i + 1),
-        prediction: String(r["prediction"]).toLowerCase().includes("advanc") ? "Advanced" : "Early",
-        confidence: Number(r["confidence"] ?? 0),
+        prediction: String(r["Predicted Stage"] ?? r["stage"] ?? r["prediction"]).toLowerCase().includes("advanc") ? "Advanced" : "Early",
+        confidence: Number(String(r["Confidence"] ?? r["confidence"] ?? 0).replace("%", "")),
         status: "Completed",
       }));
     }
     throw new Error("empty");
   } catch {
-    return rows.map((r, i) => {
-      const num = (k: string) => Number(r[k] ?? r[k.toLowerCase()] ?? NaN);
-      const res = offlineScore({
-        bilirubin: num("Bilirubin"),
-        albumin: num("Albumin"),
-        copper: num("Copper"),
-        prothrombin: num("Prothrombin"),
-        platelets: num("Platelets"),
-        age: num("Age"),
-        ascites: r["Ascites"] ?? "N",
-        hepatomegaly: r["Hepatomegaly"] ?? "N",
-        spiders: r["Spiders"] ?? "N",
-        edema: r["Edema"] ?? "N",
-      });
-      return {
-        id: String(r["Patient ID"] ?? r["id"] ?? i + 1),
-        prediction: res.prediction,
-        confidence: res.confidence,
-        status: "Completed",
-      };
-    });
+    throw new Error("The backend returned no batch predictions.");
   }
 }

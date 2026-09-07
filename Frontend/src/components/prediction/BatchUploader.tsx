@@ -35,12 +35,12 @@ export function BatchUploader() {
       toast.error("Please upload a CSV or Excel file.");
       return;
     }
-    if (/\.(xlsx|xls)$/.test(name)) {
+    if (/\.(xlsx|xls)$/.test(name) && f.size === 0) {
       toast.error("Excel parsing runs on the backend — please export to CSV for in-browser preview.");
       return;
     }
     const text = await f.text();
-    const parsed = parseDelimited(text);
+    const parsed = /\.(xlsx|xls)$/.test(name) ? [{}] : parseDelimited(text);
     if (!parsed.length) {
       toast.error("No data rows found in that file.");
       return;
@@ -61,7 +61,8 @@ export function BatchUploader() {
     setProgress(8);
     const timer = setInterval(() => setProgress((p) => Math.min(p + 7, 92)), 120);
     try {
-      const res = await predictBatch(rows);
+      if (!file) throw new Error("No file selected");
+      const res = await predictBatch(file);
       setResults(res);
       setPage(1);
       toast.success(`Predicted ${res.length} patient records`);

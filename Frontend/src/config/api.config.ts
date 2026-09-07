@@ -1,10 +1,14 @@
 import axios from "axios";
 
-export const API_BASE_URL = (import.meta.env["VITE_API_BASE_URL"] as string) || "/api";
+const configuredUrl = (import.meta.env["VITE_API_URL"] as string | undefined)?.replace(/\/$/, "");
+export const API_BASE_URL = configuredUrl ? `${configuredUrl}/api` : "/api";
 
 export const API_ENDPOINTS = {
   predict: "/predict",
   predictBatch: "/predict-batch",
+  datasetInfo: "/dataset-info",
+  modelInfo: "/model-info",
+  health: "/health",
   sampleDataset: "/sample-dataset",
 } as const;
 
