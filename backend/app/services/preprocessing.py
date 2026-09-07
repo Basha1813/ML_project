@@ -20,7 +20,9 @@ def normalize_columns(frame: pd.DataFrame) -> pd.DataFrame:
 def feature_engineer(frame: pd.DataFrame) -> pd.DataFrame:
     """Notebook feature engineering, shared exactly by training and inference."""
     frame = frame.copy()
-    frame["age_years"] = frame["age"] / 365.0
+    # The supplied project pbc.csv stores age in years (for example, 58.76).
+    # Keep that unit unchanged for both training and inference.
+    frame["age_years"] = frame["age"]
     frame.drop(columns=["age"], inplace=True)
     frame["bilirubin_high"] = (frame["bili"] >= 1.2).astype(int)
     frame["albumin_low"] = (frame["albumin"] < 3.4).astype(int)

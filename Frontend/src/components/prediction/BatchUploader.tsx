@@ -11,8 +11,8 @@ import {
   FiUploadCloud,
   FiX,
 } from "react-icons/fi";
-import { predictBatch, type BatchRow } from "@/services/predictionService";
-import { downloadFile, parseDelimited, SAMPLE_HEADERS, SAMPLE_ROWS, toCsv } from "@/utils/dataset";
+import { downloadBatch, getSampleDataset, predictBatch, type BatchRow } from "@/services/predictionService";
+import { parseDelimited } from "@/utils/dataset";
 
 const PAGE_SIZE = 8;
 
@@ -27,7 +27,7 @@ export function BatchUploader() {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
 
-  const accept = ".csv,.tsv,.txt,.xls,.xlsx";
+  const accept = ".csv,.xlsx";
 
   const handleFile = async (f: File) => {
     const name = f.name.toLowerCase();
@@ -37,6 +37,10 @@ export function BatchUploader() {
     }
     if (/\.(xlsx|xls)$/.test(name) && f.size === 0) {
       toast.error("Excel parsing runs on the backend — please export to CSV for in-browser preview.");
+      return;
+    }
+    if (f.size === 0 || f.size > 5 * 1024 * 1024) {
+      toast.error("Choose a non-empty CSV or XLSX file no larger than 5 MB.");
       return;
     }
     const text = await f.text();
@@ -66,8 +70,8 @@ export function BatchUploader() {
       setResults(res);
       setPage(1);
       toast.success(`Predicted ${res.length} patient records`);
-    } catch {
-      toast.error("Batch prediction failed.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Batch prediction failed.");
     } finally {
       clearInterval(timer);
       setProgress(100);
@@ -88,14 +92,15 @@ export function BatchUploader() {
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const pageRows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  const exportCsv = () => {
-    if (!results.length) return;
-    const csv = toCsv(
-      ["Patient ID", "Prediction", "Confidence", "Status"],
-      results.map((r) => [r.id, `${r.prediction} Stage`, `${r.confidence}%`, r.status]),
-    );
-    downloadFile(csv, "cirrhosis-batch-predictions.csv", "text/csv;charset=utf-8");
-    toast.success("Results downloaded");
+  const exportCsv = async () => {
+    if (!file || !results.length) return;
+    try { await downloadBatch(file, "csv"); toast.success("Results downloaded"); }
+    catch (error) { toast.error(error instanceof Error ? error.message : "Results download failed."); }
+  };
+
+  const loadSample = async () => {
+    try { await handleFile(await getSampleDataset()); }
+    catch (error) { toast.error(error instanceof Error ? error.message : "Could not load the sample dataset."); }
   };
 
   return (
@@ -210,9 +215,7 @@ export function BatchUploader() {
         <button
           type="button"
           onClick={() => {
-            const csv = toCsv(SAMPLE_HEADERS, SAMPLE_ROWS);
-            const f = new File([csv], "sample_patients.csv", { type: "text/csv" });
-            void handleFile(f);
+            void loadSample();
           }}
           className="mt-6 text-xs font-semibold text-primary underline-offset-4 hover:underline"
         >

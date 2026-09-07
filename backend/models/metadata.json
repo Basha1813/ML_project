@@ -1,0 +1,195 @@
+{
+  "model": "Gradient Boosting Classifier",
+  "n_estimators": 300,
+  "learning_rate": 0.05,
+  "max_depth": 3,
+  "random_state": 42,
+  "target": "stage",
+  "classes": {
+    "0": "Early Stage",
+    "1": "Advanced Stage"
+  },
+  "balancing": "SMOTE",
+  "training": "80/20 Stratified Train-Test Split",
+  "numeric_medians": {
+    "time": 1725.0,
+    "status": 0.0,
+    "trt": 1.0,
+    "age": 51.00068446,
+    "ascites": 0.0,
+    "hepato": 1.0,
+    "spiders": 0.0,
+    "edema": 0.0,
+    "bili": 1.4,
+    "chol": 309.5,
+    "albumin": 3.53,
+    "copper": 73.0,
+    "alk.phos": 1259.0,
+    "ast": 114.7,
+    "trig": 108.0,
+    "platelet": 250.0,
+    "protime": 10.6,
+    "stage": 3.0
+  },
+  "dataset_info": {
+    "dataset_name": "pbc.csv",
+    "features": [
+      "time",
+      "status",
+      "trt",
+      "age",
+      "sex",
+      "ascites",
+      "hepato",
+      "spiders",
+      "edema",
+      "bili",
+      "chol",
+      "albumin",
+      "copper",
+      "alk.phos",
+      "ast",
+      "trig",
+      "platelet",
+      "protime"
+    ],
+    "target": "stage",
+    "classes": {
+      "1": "Early Stage",
+      "2": "Early Stage",
+      "3": "Advanced Stage",
+      "4": "Advanced Stage"
+    },
+    "feature_details": [
+      {
+        "name": "time",
+        "display_name": "Time",
+        "type": "number",
+        "min": 41.0,
+        "max": 4795.0
+      },
+      {
+        "name": "status",
+        "display_name": "Status",
+        "type": "number",
+        "min": 0.0,
+        "max": 2.0
+      },
+      {
+        "name": "trt",
+        "display_name": "Treatment",
+        "type": "number",
+        "min": 1.0,
+        "max": 2.0
+      },
+      {
+        "name": "age",
+        "display_name": "Age",
+        "type": "number",
+        "min": 26.27789185,
+        "max": 78.43942505
+      },
+      {
+        "name": "sex",
+        "display_name": "Sex",
+        "type": "categorical",
+        "options": [
+          "f",
+          "m"
+        ]
+      },
+      {
+        "name": "ascites",
+        "display_name": "Ascites",
+        "type": "number",
+        "min": 0.0,
+        "max": 1.0
+      },
+      {
+        "name": "hepato",
+        "display_name": "Hepatomegaly",
+        "type": "number",
+        "min": 0.0,
+        "max": 1.0
+      },
+      {
+        "name": "spiders",
+        "display_name": "Spiders",
+        "type": "number",
+        "min": 0.0,
+        "max": 1.0
+      },
+      {
+        "name": "edema",
+        "display_name": "Edema",
+        "type": "number",
+        "min": 0.0,
+        "max": 1.0
+      },
+      {
+        "name": "bili",
+        "display_name": "Bilirubin",
+        "type": "number",
+        "min": 0.3,
+        "max": 28.0
+      },
+      {
+        "name": "chol",
+        "display_name": "Cholesterol",
+        "type": "number",
+        "min": 120.0,
+        "max": 1775.0
+      },
+      {
+        "name": "albumin",
+        "display_name": "Albumin",
+        "type": "number",
+        "min": 1.96,
+        "max": 4.64
+      },
+      {
+        "name": "copper",
+        "display_name": "Copper",
+        "type": "number",
+        "min": 4.0,
+        "max": 588.0
+      },
+      {
+        "name": "alk.phos",
+        "display_name": "Alkaline Phosphatase",
+        "type": "number",
+        "min": 289.0,
+        "max": 13862.4
+      },
+      {
+        "name": "ast",
+        "display_name": "AST",
+        "type": "number",
+        "min": 26.35,
+        "max": 457.25
+      },
+      {
+        "name": "trig",
+        "display_name": "Triglycerides",
+        "type": "number",
+        "min": 33.0,
+        "max": 598.0
+      },
+      {
+        "name": "platelet",
+        "display_name": "Platelets",
+        "type": "number",
+        "min": 62.0,
+        "max": 721.0
+      },
+      {
+        "name": "protime",
+        "display_name": "Prothrombin Time",
+        "type": "number",
+        "min": 9.0,
+        "max": 18.0
+      }
+    ]
+  },
+  "accuracy": 0.7738095238095238
+}

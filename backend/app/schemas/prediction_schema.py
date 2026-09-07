@@ -10,7 +10,7 @@ class PatientInput(BaseModel):
     time: float
     status: str
     trt: str
-    age: float = Field(description="Age in days, matching pbc.csv")
+    age: float = Field(description="Age in years, matching the supplied pbc.csv")
     sex: str
     ascites: str
     hepato: str

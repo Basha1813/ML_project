@@ -98,6 +98,7 @@ export function PredictionForm() {
   const [values, setValues] = useState<PatientInput>(defaults);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<PredictionResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const update = (name: keyof PatientInput, raw: string, type: FieldDef["type"]) =>
     setValues((v) => ({ ...v, [name]: type === "number" ? Number(raw) : raw }));
@@ -106,12 +107,15 @@ export function PredictionForm() {
     e.preventDefault();
     setLoading(true);
     setResult(null);
+    setError(null);
     try {
       const res = await predictSingle(values);
       setResult(res);
       toast.success(`Prediction complete — ${res.prediction} Stage`);
-    } catch {
-      toast.error("Prediction failed. Please try again.");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Prediction failed. Please try again.";
+      setError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -270,10 +274,7 @@ export function PredictionForm() {
                   : "Regular monitoring and healthy lifestyle."}
               </p>
 
-              <p className="mt-6 border-t border-border pt-4 text-[11px] leading-relaxed text-muted-foreground">
-                Research decision-support output. Not a substitute for professional medical
-                diagnosis.
-              </p>
+              <p className="mt-6 border-t border-border pt-4 text-[11px] leading-relaxed text-muted-foreground">{result.disclaimer}</p>
             </motion.div>
           )}
 
@@ -292,6 +293,7 @@ export function PredictionForm() {
               <p className="mt-2 text-sm text-muted-foreground">
                 Fill the clinical form and run the model to see the predicted cirrhosis stage.
               </p>
+              {error && <p className="mt-4 rounded-xl bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
             </motion.div>
           )}
         </AnimatePresence>
