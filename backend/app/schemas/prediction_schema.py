@@ -8,14 +8,14 @@ class PatientInput(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
     time: float
-    status: str
-    trt: str
+    status: float
+    trt: float
     age: float = Field(description="Age in years, matching the supplied pbc.csv")
     sex: str
-    ascites: str
-    hepato: str
-    spiders: str
-    edema: str
+    ascites: float
+    hepato: float
+    spiders: float
+    edema: float
     bili: float
     chol: float
     albumin: float

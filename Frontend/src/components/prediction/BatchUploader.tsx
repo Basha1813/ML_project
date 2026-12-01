@@ -1,6 +1,5 @@
 import { useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { toast } from "sonner";
 import {
   FiChevronLeft,
   FiChevronRight,
@@ -11,8 +10,7 @@ import {
   FiUploadCloud,
   FiX,
 } from "react-icons/fi";
-import { downloadBatch, getSampleDataset, predictBatch, type BatchRow } from "@/services/predictionService";
-import { parseDelimited } from "@/utils/dataset";
+import { downloadBatch, getSampleDataset, predictBatch, validateBatch, type BatchRow, type BatchValidationIssue, type BatchValidationReport } from "@/services/predictionService";
 
 const PAGE_SIZE = 8;
 
@@ -26,41 +24,42 @@ export function BatchUploader() {
   const [dragging, setDragging] = useState(false);
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
+  const [validation, setValidation] = useState<BatchValidationReport | null>(null);
+  const [feedback, setFeedback] = useState("");
 
   const accept = ".csv,.xlsx";
 
   const handleFile = async (f: File) => {
     const name = f.name.toLowerCase();
-    if (!/\.(csv|tsv|txt|xlsx|xls)$/.test(name)) {
-      toast.error("Please upload a CSV or Excel file.");
-      return;
-    }
-    if (/\.(xlsx|xls)$/.test(name) && f.size === 0) {
-      toast.error("Excel parsing runs on the backend — please export to CSV for in-browser preview.");
+    if (!/\.(csv|xlsx)$/.test(name)) {
+      setFeedback("Please upload a CSV or XLSX file.");
       return;
     }
     if (f.size === 0 || f.size > 5 * 1024 * 1024) {
-      toast.error("Choose a non-empty CSV or XLSX file no larger than 5 MB.");
+      setFeedback("Choose a non-empty CSV or XLSX file no larger than 5 MB.");
       return;
     }
-    const text = await f.text();
-    const parsed = /\.(xlsx|xls)$/.test(name) ? [{}] : parseDelimited(text);
-    if (!parsed.length) {
-      toast.error("No data rows found in that file.");
-      return;
+    try {
+      const report = await validateBatch(f);
+      setFile(f);
+      setRows(Array.from({ length: Math.max(1, report.total_rows ?? 0) }, () => ({})));
+      setValidation(report);
+      setFeedback("");
+      setResults([]);
+      setPage(1);
+      if (report.structure_errors.length || report.errors.length) setFeedback("Correct the listed validation issues before prediction.");
+      else setFeedback(`${f.name} checked — ${report.total_rows} records found.`);
+    } catch (error) {
+      setFeedback(error instanceof Error ? error.message : "Could not validate this file.");
     }
-    setFile(f);
-    setRows(parsed);
-    setResults([]);
-    setPage(1);
-    toast.success(`${f.name} loaded — ${parsed.length} records ready`);
   };
 
   const runPrediction = async () => {
     if (!rows.length) {
-      toast.error("Upload a dataset first.");
+      setFeedback("Upload a dataset first.");
       return;
     }
+    if (validation?.structure_errors?.length || validation?.errors?.length) { setFeedback("Correct the file validation errors before prediction."); return; }
     setLoading(true);
     setProgress(8);
     const timer = setInterval(() => setProgress((p) => Math.min(p + 7, 92)), 120);
@@ -69,9 +68,9 @@ export function BatchUploader() {
       const res = await predictBatch(file);
       setResults(res);
       setPage(1);
-      toast.success(`Predicted ${res.length} patient records`);
+      setFeedback(`Predicted ${res.length} patient records.`);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Batch prediction failed.");
+      setFeedback(error instanceof Error ? error.message : "Batch prediction failed.");
     } finally {
       clearInterval(timer);
       setProgress(100);
@@ -94,13 +93,25 @@ export function BatchUploader() {
 
   const exportCsv = async () => {
     if (!file || !results.length) return;
-    try { await downloadBatch(file, "csv"); toast.success("Results downloaded"); }
-    catch (error) { toast.error(error instanceof Error ? error.message : "Results download failed."); }
+    try { await downloadBatch(file, "csv"); setFeedback("Results downloaded."); }
+    catch (error) { setFeedback(error instanceof Error ? error.message : "Results download failed."); }
+  };
+
+  const downloadValidationReport = () => {
+    if (!validation) return;
+    const entries: Array<BatchValidationIssue & { severity: "error" | "warning" }> = [
+      ...validation.errors.map((issue) => ({ ...issue, severity: "error" as const })),
+      ...validation.warnings.map((issue) => ({ ...issue, severity: "warning" as const })),
+      ...validation.structure_errors.map((reason) => ({ row: "", column: "file", value: "", reason, severity: "error" as const })),
+    ];
+    const quote = (value: unknown) => `"${String(value ?? "").replaceAll('"', '""')}"`;
+    const csv = ["row,column,value,reason,severity", ...entries.map((item) => [item.row ?? "", item.column, item.value, item.reason, item.severity].map(quote).join(","))].join("\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); const link = document.createElement("a"); link.href = url; link.download = "validation-report.csv"; link.click(); URL.revokeObjectURL(url);
   };
 
   const loadSample = async () => {
     try { await handleFile(await getSampleDataset()); }
-    catch (error) { toast.error(error instanceof Error ? error.message : "Could not load the sample dataset."); }
+    catch (error) { setFeedback(error instanceof Error ? error.message : "Could not load the sample dataset."); }
   };
 
   return (
@@ -128,8 +139,9 @@ export function BatchUploader() {
         </span>
         <h2 className="mt-5 text-lg font-semibold">Drag & drop your patient dataset</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          Supported formats: CSV, Excel (.xlsx / .xls). Maximum recommended size 5 MB.
+          Supported formats: CSV and Excel (.xlsx). Maximum size 5 MB. Values outside observed training ranges must be corrected.
         </p>
+        {feedback && <p role="status" className="mx-auto mt-4 max-w-3xl rounded-xl border border-border bg-card/70 p-3 text-sm text-muted-foreground">{feedback}</p>}
 
         <input
           ref={inputRef}
@@ -190,6 +202,8 @@ export function BatchUploader() {
                   setFile(null);
                   setRows([]);
                   setResults([]);
+                  setValidation(null);
+                  setFeedback("");
                 }}
                 className="text-muted-foreground transition-colors hover:text-destructive"
               >
@@ -198,6 +212,15 @@ export function BatchUploader() {
             </motion.div>
           )}
         </AnimatePresence>
+
+        {validation && <div className="mx-auto mt-6 max-w-3xl rounded-2xl border border-border bg-card/70 p-4 text-left">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm font-semibold">Validation: {validation.total_rows} total rows · {validation.valid_rows} valid rows · {validation.structure_errors.length ? validation.total_rows : new Set(validation.errors.map((issue) => issue.row)).size} rows requiring correction</p>
+            <button type="button" onClick={downloadValidationReport} className="text-xs font-semibold text-primary underline">Download validation report</button>
+          </div>
+          {validation.structure_errors.map((message) => <p key={message} className="mt-2 text-sm text-destructive">{message}</p>)}
+          {Boolean(validation.errors.length) && <div className="mt-3 max-h-48 overflow-auto text-xs text-destructive">{validation.errors.slice(0, 100).map((issue: BatchValidationIssue, index) => <p key={`${issue.row}-${issue.column}-${index}`}>Row {issue.row}, {issue.column}: {String(issue.value)} — {issue.reason}</p>)}</div>}
+        </div>}
 
         {progress > 0 && (
           <div className="mx-auto mt-6 max-w-md">

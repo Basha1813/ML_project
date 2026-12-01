@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { toast } from "sonner";
 import { FiActivity, FiAlertTriangle, FiCheckCircle, FiLoader, FiRotateCcw } from "react-icons/fi";
 import { predictSingle, type PatientInput, type PredictionResult } from "@/services/predictionService";
+import { validatePatient, type ValidationIssue } from "@/utils/validation";
 
 type FieldDef = {
   name: keyof PatientInput;
@@ -99,23 +99,32 @@ export function PredictionForm() {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<PredictionResult | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  const update = (name: keyof PatientInput, raw: string, type: FieldDef["type"]) =>
-    setValues((v) => ({ ...v, [name]: type === "number" ? Number(raw) : raw }));
+  const [validationErrors, setValidationErrors] = useState<ValidationIssue[]>([]);
+  const update = (name: keyof PatientInput, raw: string) => {
+    const nextValues = { ...values, [name]: raw };
+    setValues(nextValues);
+    setResult(null);
+    setError(null);
+    setValidationErrors(validatePatient(nextValues as unknown as Record<string, unknown>).errors);
+  };
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const validation = validatePatient(values as unknown as Record<string, unknown>);
+    setValidationErrors(validation.errors);
+    if (validation.errors.length) {
+      setError(null);
+      return;
+    }
     setLoading(true);
     setResult(null);
     setError(null);
     try {
       const res = await predictSingle(values);
       setResult(res);
-      toast.success(`Prediction complete — ${res.prediction} Stage`);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Prediction failed. Please try again.";
       setError(message);
-      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -123,8 +132,9 @@ export function PredictionForm() {
 
   const onReset = () => {
     setValues(defaults);
+    setValidationErrors([]);
     setResult(null);
-    toast.info("Form reset to default clinical values");
+    setError(null);
   };
 
   const isAdvanced = result?.prediction === "Advanced";
@@ -154,8 +164,9 @@ export function PredictionForm() {
                 <select
                   id={f.name}
                   value={String(values[f.name])}
-                  onChange={(e) => update(f.name, e.target.value, f.type)}
-                  className="h-11 rounded-xl border border-input bg-card px-3 text-sm outline-none transition-shadow focus:ring-2 focus:ring-ring/40"
+                  onChange={(e) => update(f.name, e.target.value)}
+                  aria-invalid={validationErrors.some((issue) => issue.column === f.name)}
+                  className={`h-11 rounded-xl border bg-card px-3 text-sm outline-none transition-shadow focus:ring-2 focus:ring-ring/40 ${validationErrors.some((issue) => issue.column === f.name) ? "border-destructive" : "border-input"}`}
                 >
                   {(f.options ?? yesNo).map((o) => (
                     <option key={o.value} value={o.value}>
@@ -166,17 +177,22 @@ export function PredictionForm() {
               ) : (
                 <input
                   id={f.name}
-                  type="number"
+                  type="text"
+                  inputMode="decimal"
                   step={f.step ?? "1"}
                   required
                   value={String(values[f.name])}
-                  onChange={(e) => update(f.name, e.target.value, f.type)}
-                  className="h-11 rounded-xl border border-input bg-card px-3 text-sm outline-none transition-shadow focus:ring-2 focus:ring-ring/40"
+                  onChange={(e) => update(f.name, e.target.value)}
+                  aria-invalid={validationErrors.some((issue) => issue.column === f.name)}
+                  className={`h-11 rounded-xl border bg-card px-3 text-sm outline-none transition-shadow focus:ring-2 focus:ring-ring/40 ${validationErrors.some((issue) => issue.column === f.name) ? "border-destructive" : "border-input"}`}
                 />
               )}
+              {validationErrors.filter((issue) => issue.column === f.name).map((issue) => <span key={issue.reason} className="text-xs text-destructive">{issue.reason}</span>)}
             </div>
           ))}
         </div>
+
+        {validationErrors.length > 0 && <div role="alert" className="mt-6 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm"><p className="font-semibold text-destructive">{validationErrors.some((issue) => issue.reason.startsWith("Enter the correct range values")) ? "Enter the correct range values." : "Please correct the invalid fields before predicting."}</p><ul className="mt-2 list-inside list-disc text-muted-foreground">{validationErrors.map((issue) => <li key={issue.column}>{fields.find((field) => field.name === issue.column)?.label ?? issue.column}: {issue.reason}</li>)}</ul></div>}
 
         <div className="mt-8 flex flex-wrap gap-3">
           <motion.button

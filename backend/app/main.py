@@ -34,7 +34,7 @@ async def request_validation_error(_: Request, exc: RequestValidationError) -> J
 
 @app.exception_handler(HTTPException)
 async def http_error(_: Request, exc: HTTPException) -> JSONResponse:
-    return JSONResponse(status_code=exc.status_code, content={"success": False, "error": str(exc.detail)})
+    return JSONResponse(status_code=exc.status_code, content={"success": False, "error": exc.detail})
 
 
 @app.exception_handler(Exception)
